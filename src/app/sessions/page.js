@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 import AppShell from '@/components/AppShell';
 import { getSessions, addNoteToSession } from '@/app/actions';
 
@@ -118,6 +119,9 @@ export default function SessionsPage() {
   async function handleAddNote() {
     if (!noteText.trim()) return;
     await addNoteToSession(noteModal.id, noteText.trim());
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('session_note_added');
+    }
     const sess = await getSessions();
     setSessions(sess);
     setNoteModal(null);

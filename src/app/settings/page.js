@@ -2,8 +2,14 @@
 
 import AppShell from '@/components/AppShell';
 import { signOut } from 'next-auth/react';
+import posthog from 'posthog-js';
 
 export default function SettingsPage() {
+  const handleSignOut = () => {
+    posthog.reset();
+    signOut({ callbackUrl: '/auth/signin' });
+  };
+
   return (
     <AppShell>
       <div className="page-header">
@@ -19,7 +25,7 @@ export default function SettingsPage() {
         <p className="text-sm text-muted" style={{ marginBottom: '1.5rem' }}>
           You are currently signed in via Google Auth.
         </p>
-        <button id="sign-out-btn" className="btn btn-secondary" onClick={() => signOut({ callbackUrl: '/auth/signin' })}>
+        <button id="sign-out-btn" className="btn btn-secondary" onClick={handleSignOut}>
           Sign Out
         </button>
       </div>

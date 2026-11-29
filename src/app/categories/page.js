@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import posthog from 'posthog-js';
 import AppShell from '@/components/AppShell';
 import { getCategories, saveCategory, deleteCategory } from '@/app/actions';
 
@@ -44,7 +45,11 @@ export default function CategoriesPage() {
 
   async function handleSaveCat() {
     if (!catForm.name.trim()) return;
+    const event = editCat ? 'category_updated' : 'category_created';
     await saveCategory({ ...catForm, id: editCat?.id });
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture(event);
+    }
     await loadData();
     setShowCatForm(false);
   }
@@ -52,6 +57,9 @@ export default function CategoriesPage() {
   async function handleDeleteCat(id) {
     if (!confirm('Delete this category? Sessions logged under it will still be preserved.')) return;
     await deleteCategory(id);
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('category_deleted');
+    }
     await loadData();
   }
 

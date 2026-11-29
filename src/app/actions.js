@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
+import { recordPostHogLog } from '../../instrumentation';
 
 // ─── User (Auth.js) ───────────────────────────────────────────────────────
 async function getUserId() {
@@ -44,6 +45,9 @@ export async function saveCategory(catForm) {
       data: { userId, name: catForm.name, color: catForm.color, icon: catForm.icon } 
     });
   }
+  recordPostHogLog('Category saved', {
+    operation: catForm.id ? 'updated' : 'created',
+  });
   revalidatePath('/');
   revalidatePath('/categories');
 }
@@ -79,6 +83,9 @@ export async function createSession({ categoryId, goalText, durationMinutes }) {
     },
     include: { goal: true }
   });
+  recordPostHogLog('Focus session created', {
+    duration_minutes: durationMinutes,
+  });
   revalidatePath('/');
   revalidatePath('/sessions');
   return session;
@@ -99,6 +106,10 @@ export async function completeSession(id, { actualDurationSeconds, goalAchieved,
         create: { text: note }
       } : undefined
     }
+  });
+  recordPostHogLog('Focus session completed', {
+    actual_duration_seconds: actualDurationSeconds,
+    goal_achieved: goalAchieved,
   });
   revalidatePath('/');
   revalidatePath('/sessions');
