@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import posthog from 'posthog-js';
 import AppShell from '@/components/AppShell';
 import {
   getCategories,
@@ -118,6 +119,13 @@ export default function TimerPage() {
     // DB
     const session = await createSession({ categoryId: selectedCat, goalText: goalText.trim(), durationMinutes: mins });
 
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_started', {
+        duration_minutes: mins,
+        duration_type: useCustom ? 'custom' : 'preset',
+      });
+    }
+
     setSessionId(session.id);
     setTotalSecs(secs);
     setElapsed(0);
@@ -150,6 +158,9 @@ export default function TimerPage() {
       phase:         'paused',
       elapsedAtPause: elapsed,
     });
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_paused', { elapsed_seconds: elapsed });
+    }
   }
 
   function handleResume() {
@@ -164,12 +175,18 @@ export default function TimerPage() {
       phase:         'running',
       elapsedAtPause: elapsed,
     });
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_resumed', { elapsed_seconds: elapsed });
+    }
     startTicker(totalSecs, elapsed, wallStart, elapsed, sessionId, selectedCat, goalText);
   }
 
   async function handleAbandon() {
     clearInterval(intervalRef.current);
     await abandonSession(sessionId, elapsed);
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_abandoned', { elapsed_seconds: elapsed });
+    }
     clearActiveTimer();
     resetAll();
   }
@@ -180,6 +197,13 @@ export default function TimerPage() {
       goalAchieved,
       note: note.trim(),
     });
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_completed', {
+        actual_duration_seconds: elapsed,
+        goal_achieved: goalAchieved,
+        has_reflection: Boolean(note.trim()),
+      });
+    }
     clearActiveTimer();
     resetAll();
     router.push('/');

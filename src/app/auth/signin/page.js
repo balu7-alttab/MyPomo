@@ -3,10 +3,18 @@
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
+import posthog from 'posthog-js';
 
 function SignInContent() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
+
+  function handleSignIn() {
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('authentication_started', { authentication_method: 'google' });
+    }
+    signIn('google', { callbackUrl: '/' });
+  }
 
   return (
     <div style={{
@@ -34,7 +42,7 @@ function SignInContent() {
         <button
           className="btn btn-primary btn-lg w-full"
           style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem' }}
-          onClick={() => signIn('google', { callbackUrl: '/' })}
+          onClick={handleSignIn}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
