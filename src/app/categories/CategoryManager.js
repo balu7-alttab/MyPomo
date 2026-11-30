@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import posthog from 'posthog-js';
 import { saveCategory, deleteCategory } from '@/app/actions';
 
 const PRESET_COLORS = [
@@ -29,13 +30,20 @@ export default function CategoryManager({ categories }) {
 
   async function handleSaveCat() {
     if (!catForm.name.trim()) return;
+    const event = editCat ? 'category_updated' : 'category_created';
     await saveCategory({ ...catForm, id: editCat?.id });
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture(event);
+    }
     setShowCatForm(false);
   }
 
   async function handleDeleteCat(id) {
     if (!confirm('Delete this category? Sessions logged under it will still be preserved.')) return;
     await deleteCategory(id);
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('category_deleted');
+    }
   }
 
   return (

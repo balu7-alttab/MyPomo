@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { cache } from 'react';
 import { auth } from '@/lib/auth';
+import { recordPostHogLog } from '../../instrumentation';
 
 // ─── User (Auth.js) ───────────────────────────────────────────────────────
 const getUserId = cache(async () => {
@@ -59,6 +60,9 @@ export async function saveCategory(catForm) {
       data: { userId, name: catForm.name, color: catForm.color, icon: catForm.icon } 
     });
   }
+  recordPostHogLog('Category saved', {
+    operation: catForm.id ? 'updated' : 'created',
+  });
   revalidatePath('/');
   revalidatePath('/categories');
   revalidatePath('/analytics');
@@ -122,6 +126,9 @@ export async function createSession({ id, categoryId, goalText, durationMinutes 
     },
     include: { goal: true }
   });
+  recordPostHogLog('Focus session created', {
+    duration_minutes: durationMinutes,
+  });
   revalidatePath('/');
   revalidatePath('/sessions');
   revalidatePath('/analytics');
@@ -144,6 +151,10 @@ export async function completeSession(id, { actualDurationSeconds, goalAchieved,
           create: { text: note }
         } : undefined
       }
+    });
+    recordPostHogLog('Focus session completed', {
+      actual_duration_seconds: actualDurationSeconds,
+      goal_achieved: goalAchieved,
     });
     revalidatePath('/');
     revalidatePath('/sessions');
@@ -323,7 +334,7 @@ export async function resumeSession(id) {
 export async function getPreferences() {
   const userId = await getUserId();
   const pref = await prisma.userPreference.findUnique({ where: { userId } });
-  return pref ?? { startSound: 'none', ambientSound: 'none', endSound: 'chime' };
+  return pref ?? { startSound: 'none', ambientSound: 'none', endSound: 'chime', pulseDismissed: false };
 }
 
 export async function savePreferences({ startSound, ambientSound, endSound }) {
@@ -334,4 +345,60 @@ export async function savePreferences({ startSound, ambientSound, endSound }) {
     create: { userId, startSound, ambientSound, endSound },
   });
   revalidatePath('/settings');
+}
+
+// ─── Feedback ──────────────────────────────────────────────────────────────
+export async function submitFeedback({ type, rating, message, pagePath }) {
+  const userId = await getUserId();
+
+  // Server-side validation
+  const validTypes = ['bug', 'idea', 'praise', 'pulse'];
+  if (!type || !validTypes.includes(type)) {
+    throw new Error('Invalid feedback type');
+  }
+
+  if (rating && !['up', 'down'].includes(rating)) {
+    throw new Error('Invalid rating');
+  }
+
+  const trimmedMessage = (message || '').trim().slice(0, 2000);
+  if (!trimmedMessage && !(type === 'pulse' && rating)) {
+    throw new Error('Message is required');
+  }
+
+  const trimmedPath = (pagePath || '').slice(0, 100) || null;
+
+  await prisma.feedback.create({
+    data: {
+      userId,
+      type,
+      rating: rating || null,
+      message: trimmedMessage,
+      pagePath: trimmedPath,
+    }
+  });
+
+  if (type === 'pulse') {
+    await prisma.userPreference.upsert({
+      where: { userId },
+      update: { pulseDismissed: true },
+      create: { userId, pulseDismissed: true },
+    });
+    revalidatePath('/');
+  }
+
+  recordPostHogLog('Feedback submitted', {
+    type,
+    ...(rating ? { rating } : {}),
+  });
+}
+
+export async function dismissPulse() {
+  const userId = await getUserId();
+  await prisma.userPreference.upsert({
+    where: { userId },
+    update: { pulseDismissed: true },
+    create: { userId, pulseDismissed: true },
+  });
+  revalidatePath('/');
 }

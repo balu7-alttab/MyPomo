@@ -50,6 +50,7 @@ model User {
   categories    Category[]
   focusSessions FocusSession[]
   preference    UserPreference?
+  feedbacks     Feedback[]
 }
 
 model VerificationToken {
@@ -110,11 +111,23 @@ model Note {
 }
 
 model UserPreference {
-  id           String   @id @default(uuid())
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  startSound   String   @default("none")
-  ambientSound String   @default("none")
-  endSound     String   @default("chime")
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startSound     String   @default("none")
+  ambientSound   String   @default("none")
+  endSound       String   @default("chime")
+  pulseDismissed Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+}
+
+model Feedback {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // "bug" | "idea" | "praise" | "pulse"
+  rating    String?  // optional "up" | "down" for micro-pulse
+  message   String
+  pagePath  String?
+  createdAt DateTime @default(now())
 }

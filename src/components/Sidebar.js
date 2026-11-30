@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import FeedbackModal from './FeedbackModal';
 
 const NAV = [
   { href: '/',          icon: '🏠', label: 'Dashboard' },
@@ -28,6 +29,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [insightIndex, setInsightIndex] = useState(0);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -92,6 +94,14 @@ export default function Sidebar() {
               {item.label}
             </Link>
           ))}
+          <button
+            className="nav-link"
+            onClick={() => setShowFeedback(true)}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', width: '100%' }}
+          >
+            <span className="nav-icon">💬</span>
+            Send Feedback
+          </button>
         </nav>
 
         <div style={{ padding: '1.25rem 0.75rem', borderTop: '1px solid var(--border)', minHeight: '100px' }}>
@@ -136,6 +146,8 @@ export default function Sidebar() {
           </Link>
         ))}
       </nav>
+
+      <FeedbackModal isOpen={showFeedback} onClose={() => setShowFeedback(false)} />
     </>
   );
 }
