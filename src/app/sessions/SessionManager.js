@@ -123,7 +123,7 @@ export default function SessionManager({ sessions }) {
           <h1 className="page-title">📋 Session Log</h1>
           <p className="page-subtitle">All your focus sessions, goals, and notes.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
           {[
             { key: 'all',         label: 'All' },
             { key: 'in_progress', label: '⏱ Active' },

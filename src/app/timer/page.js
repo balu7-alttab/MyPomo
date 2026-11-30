@@ -406,7 +406,7 @@ function TimerContent() {
 
           <p className="text-sm text-muted">{Math.floor(elapsed / 60)}m {elapsed % 60}s elapsed</p>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             {phase === 'running'
               ? <button id="pause-btn"  className="btn btn-secondary btn-lg" onClick={handlePause}>⏸ Pause</button>
               : <button id="resume-btn" className="btn btn-primary btn-lg"   onClick={handleResume}>▶ Resume</button>

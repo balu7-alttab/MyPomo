@@ -83,7 +83,7 @@ export default async function AnalyticsPage({ searchParams }) {
           <p className="page-subtitle">Visualize where your time and energy goes.</p>
         </div>
         {/* Range selector - Now uses URL query parameters */}
-        <div className="flex gap-2">
+        <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
           {['week', 'month', 'all'].map(r => (
             <Link
               key={r}
@@ -121,7 +121,7 @@ export default async function AnalyticsPage({ searchParams }) {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+      <div className="analytics-grid">
 
         {/* Donut chart */}
         <div className="card" style={{ textAlign: 'center' }}>
@@ -199,51 +199,53 @@ export default async function AnalyticsPage({ searchParams }) {
               <Link href="/timer" className="btn btn-secondary btn-sm">▶ Start Focus</Link>
             </div>
           ) : (
-            <div style={{ height: 200, display: 'flex', alignItems: 'flex-end', gap: '0.5rem', paddingBottom: '2rem', position: 'relative' }}>
-              {/* Y-axis labels */}
-              <div style={{
-                position: 'absolute', top: 0, left: 0, bottom: '2rem',
-                display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-              }}>
-                {[maxDayMins, Math.round(maxDayMins * 0.5), 0].map(v => (
-                  <span key={v} className="text-xs text-muted">{formatTime(v)}</span>
-                ))}
-              </div>
-              {/* Bars */}
-              <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: '0.375rem', paddingLeft: '2.5rem' }}>
-                {dailyData.map((day, i) => {
-                  const h = maxDayMins > 0 ? (day.mins / maxDayMins) * 160 : 0;
-                  const isToday = day.date.toDateString() === new Date().toDateString();
-                  return (
-                    <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.375rem' }}>
-                      {day.mins > 0 && (
-                        <span className="text-xs text-muted">{formatTime(day.mins)}</span>
-                      )}
-                      <div
-                        id={`bar-day-${i}`}
-                        title={`${day.label}: ${formatTime(day.mins)}`}
-                        style={{
-                          width: '100%',
-                          height: Math.max(h, day.mins > 0 ? 4 : 0),
-                          background: isToday
-                            ? 'linear-gradient(180deg, var(--accent-primary), var(--accent-secondary))'
-                            : 'var(--bg-elevated)',
-                          borderRadius: '4px 4px 0 0',
-                          transition: 'height 0.5s ease',
-                          minHeight: day.mins > 0 ? 4 : 0,
-                          border: isToday ? '1px solid var(--accent-primary)' : '1px solid var(--border)',
-                        }}
-                      />
-                      <span className="text-xs text-muted" style={{
-                        marginTop: '0.25rem',
-                        color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)',
-                        fontWeight: isToday ? 700 : 400,
-                      }}>
-                        {day.shortLabel}
-                      </span>
-                    </div>
-                  );
-                })}
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <div style={{ height: 200, display: 'flex', alignItems: 'flex-end', gap: '0.5rem', paddingBottom: '2rem', position: 'relative', minWidth: range === 'month' ? 480 : undefined }}>
+                {/* Y-axis labels */}
+                <div style={{
+                  position: 'absolute', top: 0, left: 0, bottom: '2rem',
+                  display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                }}>
+                  {[maxDayMins, Math.round(maxDayMins * 0.5), 0].map(v => (
+                    <span key={v} className="text-xs text-muted">{formatTime(v)}</span>
+                  ))}
+                </div>
+                {/* Bars */}
+                <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: '0.375rem', paddingLeft: '2.5rem' }}>
+                  {dailyData.map((day, i) => {
+                    const h = maxDayMins > 0 ? (day.mins / maxDayMins) * 160 : 0;
+                    const isToday = day.date.toDateString() === new Date().toDateString();
+                    return (
+                      <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.375rem' }}>
+                        {day.mins > 0 && (
+                          <span className="text-xs text-muted">{formatTime(day.mins)}</span>
+                        )}
+                        <div
+                          id={`bar-day-${i}`}
+                          title={`${day.label}: ${formatTime(day.mins)}`}
+                          style={{
+                            width: '100%',
+                            height: Math.max(h, day.mins > 0 ? 4 : 0),
+                            background: isToday
+                              ? 'linear-gradient(180deg, var(--accent-primary), var(--accent-secondary))'
+                              : 'var(--bg-elevated)',
+                            borderRadius: '4px 4px 0 0',
+                            transition: 'height 0.5s ease',
+                            minHeight: day.mins > 0 ? 4 : 0,
+                            border: isToday ? '1px solid var(--accent-primary)' : '1px solid var(--border)',
+                          }}
+                        />
+                        <span className="text-xs text-muted" style={{
+                          marginTop: '0.25rem',
+                          color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)',
+                          fontWeight: isToday ? 700 : 400,
+                        }}>
+                          {day.shortLabel}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -254,6 +256,7 @@ export default async function AnalyticsPage({ searchParams }) {
       {breakdown.length > 0 && (
         <div className="card">
           <h3 style={{ marginBottom: '1.25rem' }}>Category Breakdown</h3>
+          <div className="table-scroll">
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
@@ -303,6 +306,7 @@ export default async function AnalyticsPage({ searchParams }) {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </AppShell>

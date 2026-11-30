@@ -266,9 +266,9 @@ export default function DashboardPage() {
           )}
 
           {/* Main Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '1.5rem' }}>
+          <div className="dashboard-grid">
             {/* Left column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minWidth: 0 }}>
               {/* Recent Sessions */}
               <div className="card">
                 <div className="flex items-center justify-between mb-4">
@@ -318,7 +318,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Right column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minWidth: 0 }}>
               {/* Quick Start */}
               <div className="card" style={{
                 background: 'linear-gradient(135deg, rgba(124,90,240,0.15) 0%, rgba(164,139,250,0.08) 100%)',
