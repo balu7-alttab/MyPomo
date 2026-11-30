@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import AppShell from '@/components/AppShell';
+import FeedbackModal from '@/components/FeedbackModal';
 import { signOut } from 'next-auth/react';
+import posthog from 'posthog-js';
 import { getPreferences, savePreferences } from '@/app/actions';
 import { NOTIFICATION_SOUNDS, AMBIENT_SOUNDS, getSoundFile } from '@/app/sounds';
 
@@ -10,6 +12,7 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState({ startSound: 'none', ambientSound: 'none', endSound: 'chime' });
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   
   const previewAudioRef = useRef(null);
   const previewTimeoutRef = useRef(null);
@@ -66,6 +69,13 @@ export default function SettingsPage() {
     }, durationMs);
   };
 
+  const handleSignOut = () => {
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.reset();
+    }
+    signOut({ callbackUrl: '/auth/signin' });
+  };
+
   return (
     <AppShell>
       <div className="page-header" style={{ marginBottom: '3rem' }}>
@@ -86,7 +96,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>User Context</span>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Authenticated via Google SSO</span>
@@ -95,7 +105,7 @@ export default function SettingsPage() {
                 Active
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Export Data</span>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Download a CSV of all your focus sessions</span>
@@ -104,7 +114,7 @@ export default function SettingsPage() {
                 Export (Coming soon)
               </button>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', background: 'rgba(255, 69, 58, 0.05)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '1.25rem 1.5rem', background: 'rgba(255, 69, 58, 0.05)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem', color: 'var(--danger)' }}>Sign Out</span>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Securely disconnect your session</span>
@@ -113,7 +123,7 @@ export default function SettingsPage() {
                 id="sign-out-btn" 
                 className="btn btn-sm" 
                 style={{ background: 'rgba(255, 69, 58, 0.1)', color: 'var(--danger)', border: '1px solid rgba(255, 69, 58, 0.3)' }}
-                onClick={() => signOut({ callbackUrl: '/auth/signin' })}
+                onClick={handleSignOut}
               >
                 Sign Out
               </button>
@@ -132,30 +142,30 @@ export default function SettingsPage() {
           <div className="card" style={{ padding: '1.5rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Session Start Sound</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <select className="input" style={{ width: '150px' }} value={prefs.startSound} onChange={e => setPrefs({ ...prefs, startSound: e.target.value })}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <select className="input" style={{ width: '150px', maxWidth: '100%' }} value={prefs.startSound} onChange={e => setPrefs({ ...prefs, startSound: e.target.value })}>
                     {NOTIFICATION_SOUNDS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                   <button className="btn btn-secondary btn-sm" onClick={() => handlePreview(prefs.startSound, NOTIFICATION_SOUNDS, false)} disabled={prefs.startSound === 'none'}>▶ Preview</button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Ambient Sound (Running)</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <select className="input" style={{ width: '150px' }} value={prefs.ambientSound} onChange={e => setPrefs({ ...prefs, ambientSound: e.target.value })}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <select className="input" style={{ width: '150px', maxWidth: '100%' }} value={prefs.ambientSound} onChange={e => setPrefs({ ...prefs, ambientSound: e.target.value })}>
                     {AMBIENT_SOUNDS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                   <button className="btn btn-secondary btn-sm" onClick={() => handlePreview(prefs.ambientSound, AMBIENT_SOUNDS, true)} disabled={prefs.ambientSound === 'none'}>▶ Preview</button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Session End Sound</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <select className="input" style={{ width: '150px' }} value={prefs.endSound} onChange={e => setPrefs({ ...prefs, endSound: e.target.value })}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <select className="input" style={{ width: '150px', maxWidth: '100%' }} value={prefs.endSound} onChange={e => setPrefs({ ...prefs, endSound: e.target.value })}>
                     {NOTIFICATION_SOUNDS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                   <button className="btn btn-secondary btn-sm" onClick={() => handlePreview(prefs.endSound, NOTIFICATION_SOUNDS, false)} disabled={prefs.endSound === 'none'}>▶ Preview</button>
@@ -182,7 +192,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '1.25rem 1.5rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                 <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Appearance Theme</span>
                 <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Switch between light and dark modes</span>
@@ -209,6 +219,15 @@ export default function SettingsPage() {
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Developed by Balu Akula, Founder of Alt-tab</span>
             </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                <span style={{ fontWeight: 500, fontSize: '0.9375rem' }}>Share Feedback</span>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Report a bug or suggest a feature</span>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={() => setShowFeedback(true)}>
+                💬 Send Feedback
+              </button>
+            </div>
             <div style={{ padding: '1.25rem 1.5rem' }}>
               <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Version 1.0</span>
             </div>
@@ -216,6 +235,7 @@ export default function SettingsPage() {
         </div>
 
       </div>
+      <FeedbackModal isOpen={showFeedback} onClose={() => setShowFeedback(false)} />
     </AppShell>
   );
 }

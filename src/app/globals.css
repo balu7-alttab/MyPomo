@@ -72,6 +72,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -80,7 +81,7 @@ body {
   color: var(--text-primary);
   min-height: 100dvh;
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ─── Typography ────────────────────────────────────────────────────────── */
@@ -117,6 +118,8 @@ label {
 
 .main-content {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   margin-left: var(--sidebar-width);
   padding: 2rem 2.5rem;
   min-height: 100dvh;
@@ -462,6 +465,25 @@ select.input {
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
 
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 1.5rem;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .settings-section {
   display: grid;
   grid-template-columns: 280px 1fr;
@@ -575,7 +597,7 @@ select.input {
   .main-content {
     margin-left: 0;
     padding: 1rem;
-    padding-bottom: 5rem; /* mobile tab bar */
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); /* mobile tab bar */
   }
 
   .sidebar {
@@ -588,8 +610,16 @@ select.input {
     --sidebar-width: 240px;
   }
 
-  .grid-2, .grid-3, .grid-4, .settings-section {
+  .grid-2, .grid-3, .grid-4, .settings-section, .dashboard-grid, .analytics-grid {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-grid > *, .analytics-grid > *, .settings-section > * {
+    min-width: 0;
+  }
+
+  .input {
+    font-size: 1rem; /* >= 16px prevents iOS Safari auto-zoom on focus */
   }
 
   .mobile-tab-bar {
@@ -606,7 +636,7 @@ select.input {
   right: 0;
   background: var(--bg-surface);
   border-top: 1px solid var(--border);
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.25rem;
   padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   z-index: 100;
   justify-content: space-around;
@@ -622,11 +652,22 @@ select.input {
   font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
-  padding: 0.375rem 0.75rem;
+  padding: 0.5rem 0.25rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   border-radius: var(--radius-sm);
   transition: color 0.2s;
   border: none;
   background: transparent;
+  touch-action: manipulation;
+}
+
+.tab-item span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tab-item.active {

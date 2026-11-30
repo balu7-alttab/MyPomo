@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import posthog from 'posthog-js';
 import AppShell from '@/components/AppShell';
 import {
   getCategories,
@@ -15,8 +16,10 @@ import {
 } from '@/app/actions';
 import { NOTIFICATION_SOUNDS, AMBIENT_SOUNDS, getSoundFile } from '@/app/sounds';
 
-export default function TimerPage() {
+function TimerContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isQuickstart = searchParams.get('quickstart') === 'true';
 
   const [phase, setPhase]           = useState('idle');
   const [categories, setCategories] = useState([]);
@@ -47,6 +50,10 @@ export default function TimerPage() {
   const ambientAudioRef = useRef(null);
   const endAudioRef     = useRef(null);
 
+  // Track if quickstart was applied
+  const isQuickstartRef = useRef(isQuickstart);
+  const quickstartApplied = useRef(false);
+
   // ── 100% Server-Driven Initialization ─────────────────────────────────────
   useEffect(() => {
     async function init() {
@@ -70,27 +77,37 @@ export default function TimerPage() {
       if (endFile) endAudioRef.current = new Audio(endFile);
 
       const active = await getActiveSession();
-      if (!active) return;
-
-      const total = active.durationMinutes * 60;
-      
-      if (active.status === 'paused') {
-        // Paused on server
-        restoreSession(active, total, active.actualDurationSeconds, 'paused');
-      } else if (active.status === 'in_progress') {
-        // Running on server
-        const startTime = new Date(active.startedAt).getTime();
-        const secondsElapsed = Math.floor((Date.now() - startTime) / 1000);
+      if (active) {
+        const total = active.durationMinutes * 60;
         
-        if (secondsElapsed >= total) {
-          // Orphan session or expired -> Force complete
-          restoreSession(active, total, total, 'done');
-        } else {
-          // Still running
-          restoreSession(active, total, secondsElapsed, 'running');
-          startTicker(total, startTime, 0);
-          ambientAudioRef.current?.play().catch(e => console.error("Autoplay prevented:", e));
+        if (active.status === 'paused') {
+          restoreSession(active, total, active.actualDurationSeconds, 'paused');
+        } else if (active.status === 'in_progress') {
+          const startTime = new Date(active.startedAt).getTime();
+          const secondsElapsed = Math.floor((Date.now() - startTime) / 1000);
+          
+          if (secondsElapsed >= total) {
+            restoreSession(active, total, total, 'done');
+          } else {
+            restoreSession(active, total, secondsElapsed, 'running');
+            startTicker(total, startTime, 0);
+            ambientAudioRef.current?.play().catch(e => console.error("Autoplay prevented:", e));
+          }
         }
+        return; // Don't apply quickstart if restoring an active session
+      }
+
+      // Auto-select first category if none selected
+      if (cats.length > 0) {
+        setSelectedCat(cats[0].id);
+      }
+
+      // Apply quickstart preset if ?quickstart=true and idle
+      if (isQuickstartRef.current && !quickstartApplied.current) {
+        quickstartApplied.current = true;
+        setDuration(5);
+        setUseCustom(false);
+        setGoalText('Complete my first 5-min focus sprint');
       }
     }
     init();
@@ -157,6 +174,13 @@ export default function TimerPage() {
         durationMinutes: mins 
       });
       if (session?.error) throw new Error(session.error);
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+        posthog.capture('focus_session_started', {
+          duration_minutes: mins,
+          duration_type: useCustom ? 'custom' : 'preset',
+          is_quickstart: isQuickstart,
+        });
+      }
     } catch (err) {
       resetAll();
       alert(err.message || 'Failed to start session on server');
@@ -169,6 +193,9 @@ export default function TimerPage() {
     clearInterval(intervalRef.current);
     setPhase('paused');
     ambientAudioRef.current?.pause();
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_paused', { elapsed_seconds: elapsed });
+    }
     try {
       await pauseSession(sessionId, elapsed);
     } catch (err) {
@@ -181,6 +208,9 @@ export default function TimerPage() {
     setPhase('running');
     startTicker(totalSecs, wallStart, elapsed);
     ambientAudioRef.current?.play().catch(console.error);
+    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+      posthog.capture('focus_session_resumed', { elapsed_seconds: elapsed });
+    }
     try {
       await resumeSession(sessionId);
     } catch (err) {
@@ -194,6 +224,9 @@ export default function TimerPage() {
       clearInterval(intervalRef.current);
       ambientAudioRef.current?.pause();
       if (ambientAudioRef.current) ambientAudioRef.current.currentTime = 0;
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+        posthog.capture('focus_session_abandoned', { elapsed_seconds: elapsed });
+      }
       await abandonSession(sessionId, elapsed);
       resetAll();
     } catch (err) {
@@ -210,6 +243,14 @@ export default function TimerPage() {
         note: note.trim(),
       });
       if (result?.error) throw new Error(result.error);
+      if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
+        posthog.capture('focus_session_completed', {
+          actual_duration_seconds: elapsed,
+          goal_achieved: goalAchieved,
+          has_reflection: Boolean(note.trim()),
+          is_quickstart: isQuickstart,
+        });
+      }
       resetAll();
       router.push('/');
     } catch (err) {
@@ -226,7 +267,7 @@ export default function TimerPage() {
     setElapsed(0);
     setTotalSecs(0);
     setGoalText('');
-    setSelectedCat('');
+    setSelectedCat(categories[0]?.id || '');
     setGoalAchieved(null);
     setNote('');
     baseElapsed.current = 0;
@@ -285,7 +326,7 @@ export default function TimerPage() {
             <div className="form-group">
               <label>Duration</label>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {[15, 25, 45, 60, 90].map(m => (
+                {[5, 15, 25, 45, 60, 90].map(m => (
                   <button key={m} id={`duration-${m}`}
                     className={`btn ${!useCustom && duration === m ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                     onClick={() => { setDuration(m); setUseCustom(false); }}
@@ -335,15 +376,15 @@ export default function TimerPage() {
           </p>
 
           {/* Circular timer */}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', maxWidth: 280, aspectRatio: '1/1' }}>
             {phase === 'running' && (
               <div style={{
-                position: 'absolute', width: 264, height: 264, borderRadius: '50%',
+                position: 'absolute', width: '94%', height: '94%', borderRadius: '50%',
                 background: `${activeCat?.color || 'var(--accent-primary)'}22`,
                 animation: 'pulse-ring 2s ease-out infinite',
               }} />
             )}
-            <svg width="280" height="280" style={{ transform: 'rotate(-90deg)' }}>
+            <svg width="100%" height="auto" viewBox="0 0 280 280" style={{ transform: 'rotate(-90deg)', maxWidth: 280 }}>
               <circle cx="140" cy="140" r={RADIUS} fill="none" stroke="var(--bg-elevated)" strokeWidth="10" />
               <circle cx="140" cy="140" r={RADIUS} fill="none"
                 stroke={activeCat?.color || 'var(--accent-primary)'}
@@ -365,7 +406,7 @@ export default function TimerPage() {
 
           <p className="text-sm text-muted">{Math.floor(elapsed / 60)}m {elapsed % 60}s elapsed</p>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             {phase === 'running'
               ? <button id="pause-btn"  className="btn btn-secondary btn-lg" onClick={handlePause}>⏸ Pause</button>
               : <button id="resume-btn" className="btn btn-primary btn-lg"   onClick={handleResume}>▶ Resume</button>
@@ -422,5 +463,13 @@ export default function TimerPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function TimerPage() {
+  return (
+    <Suspense fallback={<AppShell><div style={{ textAlign: 'center', padding: '4rem' }}>Loading timer...</div></AppShell>}>
+      <TimerContent />
+    </Suspense>
   );
 }
